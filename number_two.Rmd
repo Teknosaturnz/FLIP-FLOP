@@ -1,0 +1,111 @@
+---
+title: "R Notebook"
+output: github_document
+---
+
+```{r}
+# 1. Localiser le fichier ENA
+fichier_ena <- list.files(
+  "data",
+  pattern = "\\.sh$",
+  full.names = TRUE
+)
+
+# 2. Lire le fichier
+lignes <- readLines(fichier_ena)
+
+# 3. Extraire les liens de téléchargement
+urls <- grep("ftp://", lignes, value = TRUE)
+
+urls <- sub(".*(ftp://[^[:space:]]+).*", "\\1", urls)
+
+# 4. Nettoyer les liens
+urls <- gsub("\\\\_", "_", urls)
+
+# 5. Remplacer FTP par HTTPS
+urls <- sub("^ftp://", "https://", urls)
+
+# 6. Vérifier les résultats
+length(urls)
+head(urls)
+```
+```{r}
+# Créer un dossier pour les séquences FASTQ
+dir.create("data/fastq", showWarnings = FALSE)
+```
+
+```{r}
+# Augmenter le délai autorisé pour les téléchargements
+options(timeout = 3600)
+
+# Télécharger les 160 fichiers FASTQ
+for (i in seq_along(urls)) {
+
+  url <- urls[i]
+
+  nom <- basename(url)
+
+  destination <- file.path("data/fastq", nom)
+
+  # Ne pas retélécharger un fichier déjà présent
+  if (file.exists(destination) &&
+      file.size(destination) > 0) {
+    message("Déjà présent : ", nom)
+    next
+  }
+
+  # Utiliser un fichier temporaire
+  temporaire <- paste0(destination, ".part")
+
+  message("Téléchargement ", i, "/", length(urls),
+          " : ", nom)
+
+  resultat <- tryCatch(
+    download.file(
+      url,
+      destfile = temporaire,
+      method = "libcurl",
+      mode = "wb",
+      quiet = FALSE
+    ),
+    error = function(e) {
+      message("Erreur : ", conditionMessage(e))
+      return(1)
+    }
+  )
+
+  # Enregistrer uniquement les téléchargements réussis
+  if (identical(resultat, 0L) &&
+      file.exists(temporaire) &&
+      file.size(temporaire) > 0) {
+
+    file.rename(temporaire, destination)
+
+  } else {
+    message("Échec du téléchargement : ", nom)
+    if (file.exists(temporaire)) {
+      file.remove(temporaire)
+    }
+  }
+}
+```
+vérification si tout est bien téléchargé 
+
+```{r}
+# Lister les FASTQ téléchargés
+fastq <- list.files(
+  "data/fastq",
+  pattern = "\\.fastq.gz$",
+  full.names = TRUE
+)
+
+# Nombre de fichiers
+length(fastq)
+
+```
+```{r}
+if (!requireNamespace("BiocManager", quietly = TRUE))
+    install.packages("BiocManager")
+BiocManager::install("dada2", version = "3.24")
+```
+

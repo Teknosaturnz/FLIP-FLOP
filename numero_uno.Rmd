@@ -6,6 +6,100 @@ output: github_document
 library(dada2); packageVersion("dada2")
 ```
 ```{r}
+# Dossier contenant les FASTQ
+path <- "data/fastq"
+
+# Séquences Forward (R1)
+fnFs <- sort(list.files(path, pattern = "_1\\.fastq\\.gz$", full.names = TRUE))
+
+# Séquences Reverse (R2)
+fnRs <- sort(list.files(  path,  pattern = "_2\\.fastq\\.gz$", full.names = TRUE))
+
+sample.names <- sub("_1\\.fastq\\.gz$", "", basename(fnFs))
+
+head(sample.names)
+```
+2. PLOT QUALITY PROFILE 
+a. Les Forwards : 
+
+```{r}
+plotQualityProfile(fnFs[1:2])
+```
+
+b. Les Reverses: 
+```{r}
+plotQualityProfile(fnRs[1:2])
+```
+
+```{r}
+filtFs <- file.path(path, "filtered", paste0(sample.names, "_F_filt.fastq.gz"))
+filtRs <- file.path(path, "filtered", paste0(sample.names, "_R_filt.fastq.gz"))
+names(filtFs) <- sample.names
+names(filtRs) <- sample.names
+```
+
+
+
+
+
+
+
+```{r}
+out <- filterAndTrim(fnFs, filtFs, fnRs, filtRs, truncLen=c(249,249),
+              maxN=0, maxEE=c(2,2), truncQ=2, rm.phix=TRUE,
+              compress=TRUE, multithread=FALSE)
+head(out)
+```
+
+```{r}
+errF <- learnErrors(filtFs, multithread=TRUE)
+```
+
+```{r}
+errR <- learnErrors(filtRs, multithread=TRUE)
+```
+
+```{r}
+plotErrors(errF, nominalQ=TRUE)
+```
+
+verif : 
+```{r}
+library(ShortRead)
+
+# Lire un fichier Forward filtré
+fq <- readFastq(filtFs[1])
+
+# Identifier les scores de qualité présents
+sort(unique(as.integer(
+  unlist(as(quality(fq), "IntegerList"))
+)))
+```
+
+
+inférence des échantillons
+```{r}
+dadaFs <- dada(filtFs, err=errF, multithread=TRUE)
+```
+
+```{r}
+dadaRs <- dada(filtRs, err=errR, multithread=TRUE)
+
+```
+
+```{r}
+dadaFs[[1]]
+```
+
+
+
+
+
+
+
+
+
+```{r}
 metadata <- read.csv("data/SraRunTable.csv",
                      check.names = FALSE)
 

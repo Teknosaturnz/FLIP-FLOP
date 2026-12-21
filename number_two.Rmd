@@ -109,3 +109,148 @@ if (!requireNamespace("BiocManager", quietly = TRUE))
 BiocManager::install("dada2", version = "3.24")
 ```
 
+```{r}
+# Fichiers à retélécharger
+fichiers_erreur <- c(
+  "ERR8056063_2.fastq.gz",
+  "ERR8056071_2.fastq.gz"
+)
+
+# Retrouver les URL correspondantes
+urls_erreur <- urls[basename(urls) %in% fichiers_erreur]
+
+urls_erreur
+
+```
+```{r}
+for (url in urls_erreur) {
+
+  destination <- file.path("data/fastq", basename(url))
+  temporaire <- paste0(destination, ".part")
+
+  # Télécharger une nouvelle copie
+  resultat <- tryCatch(
+    download.file(
+      url,
+      temporaire,
+      method = "libcurl",
+      mode = "wb"
+    ),
+    error = function(e) 1L
+  )
+
+  # Remplacer l'ancien fichier uniquement si le téléchargement réussit
+  if (identical(resultat, 0L) &&
+      file.exists(temporaire) &&
+      file.size(temporaire) > 0) {
+
+    if (file.exists(destination)) {
+      file.remove(destination)
+    }
+
+    file.rename(temporaire, destination)
+
+    message("Téléchargé : ", basename(url))
+
+  } else {
+    message("Échec : ", basename(url))
+  }
+}
+```
+
+```{r}
+system2("curl.exe", "--version")
+```
+```{r}
+url <- urls[basename(urls) == "ERR8056063_2.fastq.gz"]
+
+system2(
+  "curl.exe",
+  args = c(
+    "-L",
+    "--retry", "5",
+    "-o", shQuote("data/fastq/ERR8056063_2.fastq.gz.part"),
+    shQuote(url)
+  )
+)
+```
+```{r}
+library(ShortRead)
+
+test <- readFastq(
+  "data/fastq/ERR8056063_2.fastq.gz.part"
+)
+
+length(test)
+```
+```{r}
+ancien <- "data/fastq/ERR8056063_2.fastq.gz"
+nouveau <- "data/fastq/ERR8056063_2.fastq.gz.part"
+
+# Renommer l'ancien fichier en sauvegarde
+file.rename(ancien, paste0(ancien, ".bak"))
+
+# Mettre le nouveau fichier à sa place
+file.rename(nouveau, ancien)
+
+```
+```{r}
+length(readFastq(ancien))
+
+# Nombre de reads Forward
+length(readFastq("data/fastq/ERR8056063_1.fastq.gz"))
+
+# Nombre de reads Reverse
+length(readFastq("data/fastq/ERR8056063_2.fastq.gz"))
+```
+```{r}
+url <- urls[basename(urls) == "ERR8056071_2.fastq.gz"]
+
+system2(
+  "curl.exe",
+  args = c(
+    "-L",
+    "--retry", "5",
+    "-o", shQuote("data/fastq/ERR8056071_2.fastq.gz.part"),
+    shQuote(url)
+  )
+)
+```
+```{r}
+library(ShortRead)
+
+# Vérifier le nouveau fichier Reverse
+length(readFastq(
+  "data/fastq/ERR8056071_2.fastq.gz.part"
+))
+
+# Vérifier le Forward correspondant
+length(readFastq(
+  "data/fastq/ERR8056071_1.fastq.gz"
+))
+```
+```{r}
+ancien <- "data/fastq/ERR8056071_2.fastq.gz"
+nouveau <- "data/fastq/ERR8056071_2.fastq.gz.part"
+
+# Sauvegarder l'ancien fichier
+file.rename(ancien, paste0(ancien, ".bak"))
+
+# Mettre le nouveau fichier à sa place
+file.rename(nouveau, ancien)
+
+# Vérifier
+length(readFastq(ancien))
+
+```
+```{r}
+# Extraire les identifiants Forward
+idF <- sub("_1\\.fastq\\.gz$", "", basename(fnFs))
+
+# Extraire les identifiants Reverse
+idR <- sub("_2\\.fastq\\.gz$", "", basename(fnRs))
+
+# Vérifier les correspondances
+identical(idF, idR)
+```
+

@@ -63,32 +63,24 @@ errR <- learnErrors(filtRs, multithread=TRUE)
 plotErrors(errF, nominalQ=TRUE)
 ```
 
-verif : 
+truc biz
 ```{r}
 library(ShortRead)
 
-# Lire un fichier Forward filtré
+# Lire le premier fichier Forward filtré
 fq <- readFastq(filtFs[1])
 
-# Identifier les scores de qualité présents
-sort(unique(as.integer(
-  unlist(as(quality(fq), "IntegerList"))
-)))
+# Extraire les qualités des 100 premiers reads
+q <- as.character(quality(quality(fq))[1:100])
+
+# Convertir en scores Phred
+scores <- unlist(lapply(q, function(x) {
+  utf8ToInt(x) - 33L
+}))
+
+# Afficher les scores présents
+sort(unique(scores))
 ```
-
-
-inférence des échantillons
-```{r}
-dadaFs <- dada(filtFs, err=errF, multithread=TRUE)
-```
-
-```{r}
-dadaRs <- dada(filtRs, err=errR, multithread=TRUE)
-
-```
-
-```{r}
-dadaFs[[1]]
 ```
 
 

@@ -91,7 +91,7 @@ plotErrors(errF, nominalQ=TRUE)
     ## Removed 164 rows containing missing values or values outside the scale range
     ## (`geom_line()`).
 
-![](main_files/figure-gfm/unnamed-chunk-7-1.png)<!-- -->
+![](main_files/figure-gfm/unnamed-chunk-10-1.png)<!-- -->
 
 ``` r
 dadaFs <- dada(filtFs, err=errF, multithread=TRUE)
@@ -469,3 +469,233 @@ dim(seqtab)
 ```
 
     ## [1]    80 41246
+
+``` r
+# Inspect distribution of sequence lengths
+table(nchar(getSequences(seqtab)))
+```
+
+    ## 
+    ##   249   251   252   253   254   255   256   257   258   259   260   261   262 
+    ##     1     2     1     1     1     6     2     3     2     7   281   119    62 
+    ##   263   264   265   266   267   268   269   270   273   274   275   276   277 
+    ##     6     2     6    14     5     3     4     9     1     1     2     4     1 
+    ##   279   280   281   282   284   285   286   287   288   289   290   291   292 
+    ##     4     2     1     2     1     1     7     9    12   100   105   483 36870 
+    ##   293   294   295   296   297   298   299   300   301   302   303   304   307 
+    ##  2030   160    22    35     6     9    11    16    11     8     2     2     1 
+    ##   311   313   314   315   316   317   318   319   320   322   323   324   325 
+    ##     2     2     2     1     2     2     3     4     1     1     1     5     4 
+    ##   326   328   329   330   334   335   337   338   339   341   343   346   349 
+    ##     1     2     1     1     1     2     2     1     1     2     1     1     1 
+    ##   353   355   356   359   362   363   364   365   366   367   368   370   373 
+    ##     1     5     3     2     1     3     1    37     4     1     1     5     1 
+    ##   375   378   380   382   383   385   386   387   388   391   392   393   394 
+    ##     1     1     1     1     1     3     1     4     2     1     1     1     5 
+    ##   399   400   401   403   404   405   410   412   413   416   417   421   430 
+    ##     2     1     2     1     6     1     2    20     3     1     3     1     1 
+    ##   432   433   434   436   437   443   445   446   448   449   450   451   452 
+    ##     3    13     2     1     1     2     1     3     1     1     3     2     1 
+    ##   453   454   455   456   457   458   459   460   461   462   463   465   466 
+    ##     1    12    11    37    19    70   254   118     6     3     1     3     8 
+    ##   467   468   469   470   471   472   474   477   479   480   481   484 
+    ##     3     3     1     4     5     1     1    11     1     1     2     1
+
+- enlever les chimères :
+
+``` r
+seqtab.nochim <- removeBimeraDenovo(seqtab, method="consensus", multithread=TRUE, verbose=TRUE)
+```
+
+    ## Identified 15839 bimeras out of 41246 input sequences.
+
+``` r
+dim(seqtab.nochim)
+```
+
+    ## [1]    80 25407
+
+``` r
+sum(seqtab.nochim)/sum(seqtab)
+```
+
+    ## [1] 0.6855106
+
+récapitulatif des données :
+
+``` r
+getN <- function(x) sum(getUniques(x))
+track <- cbind(out, sapply(dadaFs, getN), sapply(dadaRs, getN), sapply(mergers, getN), rowSums(seqtab.nochim))
+# If processing a single sample, remove the sapply calls: e.g. replace sapply(dadaFs, getN) with getN(dadaFs)
+colnames(track) <- c("input", "filtered", "denoisedF", "denoisedR", "merged", "nonchim")
+rownames(track) <- sample.names
+head(track)
+```
+
+    ##            input filtered denoisedF denoisedR merged nonchim
+    ## ERR8056032 71083    59488     54449     53102  39652   28844
+    ## ERR8056033 67848    55671     50666     48597  36863   26001
+    ## ERR8056034 64777    55809     54353     53569  49475   26375
+    ## ERR8056035 67435    57904     52577     51117  37211   26760
+    ## ERR8056036 59457    51474     47593     46272  34875   24385
+    ## ERR8056037 55602    46208     44420     43879  39019   25589
+
+assignation de la taxonomie :
+
+``` r
+# Attribution taxonomique des ASV
+taxa <- assignTaxonomy( seqtab.nochim,
+  "data/taxonomy/silva_nr99_v138.2_toGenus_trainset.fa.gz", multithread = TRUE)
+
+# Examiner les résultats
+taxa.print <- taxa
+rownames(taxa.print) <- NULL
+head(taxa.print)
+```
+
+    ##      Kingdom    Phylum           Class                 Order            
+    ## [1,] "Bacteria" "Pseudomonadota" "Gammaproteobacteria" "Pseudomonadales"
+    ## [2,] "Bacteria" "Pseudomonadota" "Gammaproteobacteria" "Pseudomonadales"
+    ## [3,] "Bacteria" "Pseudomonadota" "Gammaproteobacteria" "Pseudomonadales"
+    ## [4,] "Bacteria" "Pseudomonadota" "Gammaproteobacteria" "Pseudomonadales"
+    ## [5,] "Bacteria" "Pseudomonadota" "Gammaproteobacteria" "Burkholderiales"
+    ## [6,] "Bacteria" "Pseudomonadota" "Gammaproteobacteria" "Pseudomonadales"
+    ##      Family             Genus        
+    ## [1,] "Pseudomonadaceae" "Pseudomonas"
+    ## [2,] "Pseudomonadaceae" "Pseudomonas"
+    ## [3,] "Pseudomonadaceae" "Pseudomonas"
+    ## [4,] "Pseudomonadaceae" "Pseudomonas"
+    ## [5,] "Oxalobacteraceae" "Duganella"  
+    ## [6,] "Pseudomonadaceae" "Pseudomonas"
+
+–\> vérification entre l’assignation taxonomique attribué par silva et
+celle présente dans l’article :
+
+``` r
+# Abondance totale de chaque ASV
+abondances <- colSums(seqtab.nochim)
+
+# Associer les abondances aux phylums
+abondances_phylum <- tapply(abondances, taxa[, "Phylum"],sum)
+
+pourcentages_phylum <- 100 * abondances_phylum /sum(abondances_phylum)
+
+# Afficher les 10 phylums dominants
+round(head(sort(pourcentages_phylum, decreasing = TRUE), 10), 2)
+```
+
+    ##          Pseudomonadota            Bacteroidota          Actinomycetota 
+    ##                   57.82                   10.17                    9.30 
+    ##               Bacillota         Acidobacteriota           Chloroflexota 
+    ##                    4.26                    3.53                    2.66 
+    ## Thermodesulfobacteriota       Verrucomicrobiota         Cyanobacteriota 
+    ##                    1.81                    1.35                    1.14 
+    ##        Campylobacterota 
+    ##                    0.95
+
+Dans l’article de Vinedall 2023, le phylum le plus présent est le phylum
+proteobacteria. Après recherche complémentaire, les Pseudomonata
+présentent à 57.81% correspondent au phylum des Proteobacteria (nouveau
+nom des Protéobacteria depuis 2021)
+
+au cas où :
+
+``` r
+# Créer le dossier des résultats
+dir.create("results", showWarnings = FALSE)
+
+# Sauvegarder la table d'ASV sans chimères
+saveRDS(seqtab.nochim, "results/seqtab_nochim.rds")
+
+# Sauvegarder les assignations taxonomiques
+saveRDS(taxa, "results/taxa.rds")
+```
+
+PHYLOSEQ :
+
+``` r
+library(phyloseq); packageVersion("phyloseq")
+```
+
+    ## [1] '1.56.0'
+
+``` r
+library(Biostrings); packageVersion("Biostrings")
+```
+
+    ## Loading required package: BiocGenerics
+
+    ## Loading required package: generics
+
+    ## 
+    ## Attaching package: 'generics'
+
+    ## The following objects are masked from 'package:base':
+    ## 
+    ##     as.difftime, as.factor, as.ordered, intersect, is.element, setdiff,
+    ##     setequal, union
+
+    ## 
+    ## Attaching package: 'BiocGenerics'
+
+    ## The following objects are masked from 'package:stats':
+    ## 
+    ##     IQR, mad, sd, var, xtabs
+
+    ## The following objects are masked from 'package:base':
+    ## 
+    ##     anyDuplicated, aperm, append, as.data.frame, basename, cbind,
+    ##     colnames, dirname, do.call, duplicated, eval, evalq, Filter, Find,
+    ##     get, grep, grepl, is.unsorted, lapply, Map, mapply, match, mget,
+    ##     order, paste, pmax, pmax.int, pmin, pmin.int, Position, rank,
+    ##     rbind, Reduce, rownames, sapply, saveRDS, table, tapply, unique,
+    ##     unsplit, which.max, which.min
+
+    ## Loading required package: S4Vectors
+
+    ## Loading required package: stats4
+
+    ## 
+    ## Attaching package: 'S4Vectors'
+
+    ## The following object is masked from 'package:utils':
+    ## 
+    ##     findMatches
+
+    ## The following objects are masked from 'package:base':
+    ## 
+    ##     expand.grid, I, unname
+
+    ## Loading required package: IRanges
+
+    ## 
+    ## Attaching package: 'IRanges'
+
+    ## The following object is masked from 'package:phyloseq':
+    ## 
+    ##     distance
+
+    ## Loading required package: XVector
+
+    ## Loading required package: Seqinfo
+
+    ## 
+    ## Attaching package: 'Biostrings'
+
+    ## The following object is masked from 'package:base':
+    ## 
+    ##     strsplit
+
+    ## [1] '2.80.2'
+
+``` r
+library(ggplot2); packageVersion("ggplot2")
+```
+
+    ## [1] '4.0.5'
+
+``` r
+theme_set(theme_bw())
+```
+
+!!!! pas besoin d’enlever mock du coup

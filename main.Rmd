@@ -80,11 +80,11 @@ mergers <- mergePairs(dadaFs, filtFs, dadaRs, filtRs, verbose=TRUE)
 head(mergers[[1]])
 ```
 
-```{r}
+```{r, cache=TRUE}
 seqtab <- makeSequenceTable(mergers)
 dim(seqtab)
 ```
-```{r}
+```{r, cache=TRUE}
 # Inspect distribution of sequence lengths
 table(nchar(getSequences(seqtab)))
 ```
@@ -100,7 +100,7 @@ sum(seqtab.nochim)/sum(seqtab)
 ```
 
 récapitulatif des données : 
-```{r}
+```{r, cache=TRUE}
 getN <- function(x) sum(getUniques(x))
 track <- cbind(out, sapply(dadaFs, getN), sapply(dadaRs, getN), sapply(mergers, getN), rowSums(seqtab.nochim))
 # If processing a single sample, remove the sapply calls: e.g. replace sapply(dadaFs, getN) with getN(dadaFs)
@@ -122,7 +122,7 @@ rownames(taxa.print) <- NULL
 head(taxa.print)
 ```
 --> vérification entre l'assignation taxonomique attribué par silva et celle présente dans l'article : 
-```{r}
+```{r, cache=TRUE}
 # Abondance totale de chaque ASV
 abondances <- colSums(seqtab.nochim)
 
@@ -158,10 +158,70 @@ library(ggplot2); packageVersion("ggplot2")
 theme_set(theme_bw())
 ```
 
+```{r, cache=TRUE}
+samples.out <- rownames(seqtab.nochim)
 
+metadata <- read.csv("data/Metadata.csv")
 
-!!!! pas besoin d'enlever mock du coup
+table(metadata$experimental_factor)
+```
 
+assignation des séquences aux bonnes métadonnées.
+```{r, cache=TRUE}
+samples.out <- rownames(seqtab.nochim)
+
+stopifnot(!anyDuplicated(metadata$Run))
+
+stopifnot(all(samples.out %in% metadata$Run))
+
+samdf <- metadata[
+  match(samples.out, metadata$Run),
+  ,
+  drop = FALSE
+]
+
+# Définir les identifiants comme noms de lignes
+rownames(samdf) <- samples.out
+
+# Vérifier les associations
+head(samdf[, c("Run", "experimental_factor", "sample_name")])
+```
+```{r}
+ps <- phyloseq(otu_table(seqtab.nochim, taxa_are_rows = FALSE),  sample_data(samdf), tax_table(taxa))
+ps
+```
+
+```{r}
+dna <- Biostrings::DNAStringSet(taxa_names(ps))
+
+names(dna) <- taxa_names(ps)
+
+ps2 <- merge_phyloseq(ps, dna)
+
+taxa_names(ps) <- paste0("ASV", seq(ntaxa(ps)))
+
+ps2
+```
+
+```{r}
+# Conserver uniquement les échantillons environnementaux
+# sans modifier l'objet original contenant les blancs
+ps.env <- subset_samples(
+  ps,
+  experimental_factor %in% c("Water", "Soil", "Sediment")
+)
+
+# Vérifier le nombre d'échantillons
+nsamples(ps.env)
+
+# Visualiser la diversité alpha selon le milieu
+plot_richness(
+  ps.env,
+  x = "experimental_factor",
+  measures = c("Shannon", "Simpson"),
+  color = "experimental_factor"
+)
+```
 
 
 

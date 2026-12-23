@@ -698,4 +698,107 @@ library(ggplot2); packageVersion("ggplot2")
 theme_set(theme_bw())
 ```
 
-!!!! pas besoin d’enlever mock du coup
+``` r
+samples.out <- rownames(seqtab.nochim)
+
+metadata <- read.csv("data/Metadata.csv")
+
+table(metadata$experimental_factor)
+```
+
+    ## 
+    ##    Blank Sediment     Soil    Water 
+    ##       17       21       21       21
+
+assignation des séquences aux bonnes métadonnées.
+
+``` r
+samples.out <- rownames(seqtab.nochim)
+
+stopifnot(!anyDuplicated(metadata$Run))
+
+stopifnot(all(samples.out %in% metadata$Run))
+
+samdf <- metadata[
+  match(samples.out, metadata$Run),
+  ,
+  drop = FALSE
+]
+
+# Définir les identifiants comme noms de lignes
+rownames(samdf) <- samples.out
+
+# Vérifier les associations
+head(samdf[, c("Run", "experimental_factor", "sample_name")])
+```
+
+    ##                   Run experimental_factor sample_name
+    ## ERR8056032 ERR8056032            Sediment        M1_B
+    ## ERR8056033 ERR8056033                Soil        M1_S
+    ## ERR8056034 ERR8056034               Water        M1_W
+    ## ERR8056035 ERR8056035            Sediment        M2_B
+    ## ERR8056036 ERR8056036                Soil        M2_S
+    ## ERR8056037 ERR8056037               Water        M2_W
+
+``` r
+ps <- phyloseq(otu_table(seqtab.nochim, taxa_are_rows = FALSE),  sample_data(samdf), tax_table(taxa))
+ps
+```
+
+    ## phyloseq-class experiment-level object
+    ## otu_table()   OTU Table:         [ 25407 taxa and 80 samples ]
+    ## sample_data() Sample Data:       [ 80 samples by 55 sample variables ]
+    ## tax_table()   Taxonomy Table:    [ 25407 taxa by 6 taxonomic ranks ]
+
+``` r
+dna <- Biostrings::DNAStringSet(taxa_names(ps))
+
+names(dna) <- taxa_names(ps)
+
+ps2 <- merge_phyloseq(ps, dna)
+
+taxa_names(ps) <- paste0("ASV", seq(ntaxa(ps)))
+
+ps2
+```
+
+    ## phyloseq-class experiment-level object
+    ## otu_table()   OTU Table:         [ 25407 taxa and 80 samples ]
+    ## sample_data() Sample Data:       [ 80 samples by 55 sample variables ]
+    ## tax_table()   Taxonomy Table:    [ 25407 taxa by 6 taxonomic ranks ]
+    ## refseq()      DNAStringSet:      [ 25407 reference sequences ]
+
+``` r
+# Conserver uniquement les échantillons environnementaux
+# sans modifier l'objet original contenant les blancs
+ps.env <- subset_samples(
+  ps,
+  experimental_factor %in% c("Water", "Soil", "Sediment")
+)
+
+# Vérifier le nombre d'échantillons
+nsamples(ps.env)
+```
+
+    ## [1] 63
+
+``` r
+# Visualiser la diversité alpha selon le milieu
+plot_richness(
+  ps.env,
+  x = "experimental_factor",
+  measures = c("Shannon", "Simpson"),
+  color = "experimental_factor"
+)
+```
+
+    ## Warning: `aes_string()` was deprecated in ggplot2 3.0.0.
+    ## ℹ Please use tidy evaluation idioms with `aes()`.
+    ## ℹ See also `vignette("ggplot2-in-packages")` for more information.
+    ## ℹ The deprecated feature was likely used in the phyloseq package.
+    ##   Please report the issue at <https://github.com/joey711/phyloseq/issues>.
+    ## This warning is displayed once per session.
+    ## Call `lifecycle::last_lifecycle_warnings()` to see where this warning was
+    ## generated.
+
+![](main_files/figure-gfm/unnamed-chunk-27-1.png)<!-- -->

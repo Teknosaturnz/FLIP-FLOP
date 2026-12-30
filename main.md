@@ -698,17 +698,21 @@ library(ggplot2); packageVersion("ggplot2")
 theme_set(theme_bw())
 ```
 
+Importation des métadonnées : Les données proviennent du site NCBI mais
+également d’une des annexes disponible dans l’article afin d’obtenir les
+données concernant les facteurs environnementaux. les facteurs
+environnementaux : - Localisation (en dehors ou dans la zone
+d’exclusion) - Radioactivité - pH - Température - Matière totale
+dissoute - Conductivité
+
 ``` r
-samples.out <- rownames(seqtab.nochim)
+#Données issues de NCBI : 
+metadata <- read.csv("data/Metadata.csv", check.names = FALSE, stringsAsFactors = FALSE)
 
-metadata <- read.csv("data/Metadata.csv")
-
-table(metadata$experimental_factor)
+#Données issues d'une des annexes de l'article : 
+library(readxl)
+env_data <- read_excel("data/ANNEXE_RADIO.xlsx", sheet = "Table_S1", skip = 2)
 ```
-
-    ## 
-    ##    Blank Sediment     Soil    Water 
-    ##       17       21       21       21
 
 assignation des séquences aux bonnes métadonnées.
 
